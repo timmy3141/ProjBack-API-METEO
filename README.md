@@ -27,6 +27,15 @@ Dans HeidiSQL, ouvrir une session connectée au serveur MySQL et exécuter les f
 1. `db/schema.sql` pour créer la base `api_meteo` et les tables `station` et `releve`.
 2. `db/data.sql` pour ajouter des données fictives.
 
+`db/schema.sql` supprime puis recrée les tables : toutes les données existantes sont perdues. MySQL 8.0.16 ou plus récent est requis pour que les contraintes `CHECK` soient appliquées.
+
+## Conventions des données
+
+- `measured_at` : date et heure de la mesure, toujours en **UTC**.
+- Mesures facultatives (`NULL`) : une station n'a pas forcément tous les capteurs, mais un relevé contient au moins une mesure.
+- Un seul relevé par station et par instant (`station_id`, `measured_at`).
+- Unités : température en °C, humidité en %, pression en hPa mesurée à la station (non ramenée au niveau de la mer), vitesse du vent en km/h, direction du vent en degrés de 0 à 359 (0 = nord, 90 = est).
+
 ## Organisation
 
 ```text

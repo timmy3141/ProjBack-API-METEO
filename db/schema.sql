@@ -1,12 +1,18 @@
 -- Projet Backend - API de relevés météo
 -- Création de la base et des tables MySQL.
+-- Prérequis : MySQL 8.0.16 ou plus récent (contraintes CHECK appliquées).
+-- Attention : ce script supprime les tables existantes et toutes leurs données.
 
 CREATE DATABASE IF NOT EXISTS api_meteo
     CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 
 USE api_meteo;
 
-CREATE TABLE IF NOT EXISTS station (
+-- Suppression dans l'ordre inverse des dépendances (releve référence station).
+DROP TABLE IF EXISTS releve;
+DROP TABLE IF EXISTS station;
+
+CREATE TABLE station (
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     name VARCHAR(100) NOT NULL,
     location VARCHAR(100) NOT NULL,
@@ -17,21 +23,29 @@ CREATE TABLE IF NOT EXISTS station (
     CONSTRAINT chk_station_longitude CHECK (longitude BETWEEN -180 AND 180)
 ) ENGINE=InnoDB;
 
-CREATE TABLE IF NOT EXISTS releve (
+-- Les mesures sont facultatives (NULL) : une station n'a pas forcément tous les capteurs.
+-- Une contrainte CHECK est respectée quand la valeur est NULL.
+CREATE TABLE releve (
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     station_id INT UNSIGNED NOT NULL,
-    date DATE NOT NULL,
-    time TIME NOT NULL,
-    temperature DECIMAL(5,2) NOT NULL, -- Température en degrés Celsius
-    humidity DECIMAL(5,2) NOT NULL, -- Humidité en pourcentage
-    pressure DECIMAL(6,2) NOT NULL, -- Pression en hPa
-    wind_speed DECIMAL(5,2) NOT NULL, -- Vitesse du vent en km/h
-    wind_direction ENUM('N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO') NOT NULL,
+    measured_at DATETIME NOT NULL, -- Date et heure de la mesure, toujours en UTC
+    temperature DECIMAL(5,2) NULL, -- Température en degrés Celsius
+    humidity DECIMAL(5,2) NULL, -- Humidité relative en pourcentage
+    pressure DECIMAL(6,2) NULL, -- Pression mesurée à la station (non ramenée au niveau de la mer), en hPa
+    wind_speed DECIMAL(5,2) NULL, -- Vitesse du vent en km/h
+    wind_direction SMALLINT UNSIGNED NULL, -- Direction du vent en degrés (0 = nord, 90 = est)
     CONSTRAINT fk_releve_station FOREIGN KEY (station_id)
         REFERENCES station(id) ON DELETE RESTRICT ON UPDATE RESTRICT,
+    -- Une station ne peut avoir qu'un relevé par instant : évite les doublons lors d'un renvoi.
+    -- L'index créé sert aussi à la clé étrangère et aux recherches d'historique par période.
+    CONSTRAINT uq_releve_station_measured_at UNIQUE (station_id, measured_at),
     CONSTRAINT chk_releve_humidity CHECK (humidity BETWEEN 0 AND 100),
     CONSTRAINT chk_releve_pressure CHECK (pressure > 0),
     CONSTRAINT chk_releve_wind_speed CHECK (wind_speed >= 0),
-    CONSTRAINT chk_releve_time CHECK (time >= '00:00:00' AND time < '24:00:00'),
-    INDEX idx_releve_station_date_time (station_id, date, time)
+    CONSTRAINT chk_releve_wind_direction CHECK (wind_direction BETWEEN 0 AND 359),
+    -- Un relevé doit contenir au moins une mesure.
+    CONSTRAINT chk_releve_has_measure CHECK (
+        temperature IS NOT NULL OR humidity IS NOT NULL OR pressure IS NOT NULL
+        OR wind_speed IS NOT NULL OR wind_direction IS NOT NULL
+    )
 ) ENGINE=InnoDB;
