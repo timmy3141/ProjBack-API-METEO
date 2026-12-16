@@ -13,7 +13,9 @@ const pool = mysql.createPool({
     password: process.env.DB_PASSWORD,
     database: process.env.DB_NAME,
     decimalNumbers: true,
-    dateStrings: true
+    // Les DATETIME sont stockés en UTC : mysql2 les lit et les écrit comme des dates UTC,
+    // ce qui donne en JSON le format ISO 8601 "2026-11-17T13:00:00.000Z".
+    timezone: 'Z'
 });
 
 export { pool };

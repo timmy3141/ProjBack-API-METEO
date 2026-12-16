@@ -3,6 +3,7 @@
 import express from 'express';
 import swaggerUi from 'swagger-ui-express';
 import stationsRouter from './routes/stations.js';
+import relevesRouter from './routes/releves.js';
 import { openApiSpecification } from './swagger.js';
 
 const app = express();
@@ -16,6 +17,8 @@ app.get('/', (req, res) => {
 
 app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(openApiSpecification));
 app.use('/api/stations', stationsRouter);
+// Routes /api/stations/:stationId/releves et /api/releves/:id.
+app.use('/api', relevesRouter);
 
 app.use((req, res) => {
     res.status(404).json({ error: 'Ressource introuvable.' });
