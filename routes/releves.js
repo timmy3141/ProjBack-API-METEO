@@ -1,25 +1,20 @@
-// Projet Backend - API météo
-// Routes HTTP des relevés et documentation OpenAPI.
+// Projet      : API de relevés météo
+// Fichier     : releves.js
+// Description : Routes HTTP des relevés et documentation OpenAPI
+// Auteur      : David Vilela
+
 import express from 'express';
 import { db } from '../db/db-releves.js';
 import { db as stationsDb } from '../db/db-stations.js';
 import {
-    isValidId, parseDateTime, validateReleve, validateHistoryQuery, HISTORY_LIMIT_DEFAULT
+    checkId, parseDateTime, validateReleve, validateHistoryQuery, HISTORY_LIMIT_DEFAULT
 } from '../helper.js';
 
-// Monté sur /api : les relevés sont créés et consultés depuis leur station,
-// puis lus, modifiés et supprimés par leur propre identifiant.
 const relevesRouter = express.Router();
 
-// Valide les identifiants pour toutes les routes /:stationId et /:id.
-for (const param of ['stationId', 'id']) {
-    relevesRouter.param(param, (req, res, next, id) => {
-        if (!isValidId(id)) {
-            return res.status(400).json({ error: 'Identifiant invalide : un entier positif est attendu.' });
-        }
-        next();
-    });
-}
+// Vérification des identifiants
+relevesRouter.param('stationId', checkId);
+relevesRouter.param('id', checkId);
 
 const DUPLICATE_MESSAGE = 'Un relevé existe déjà pour cette station à cette date et heure.';
 
@@ -50,6 +45,8 @@ const DUPLICATE_MESSAGE = 'Un relevé existe déjà pour cette station à cette 
  *                     $ref: '#/components/schemas/Releve'
  *       400:
  *         $ref: '#/components/responses/BadRequest'
+ *       401:
+ *         $ref: '#/components/responses/Unauthorized'
  *       404:
  *         $ref: '#/components/responses/NotFound'
  *       500:
@@ -77,6 +74,8 @@ const DUPLICATE_MESSAGE = 'Un relevé existe déjà pour cette station à cette 
  *                   example: 11
  *       400:
  *         $ref: '#/components/responses/BadRequest'
+ *       401:
+ *         $ref: '#/components/responses/Unauthorized'
  *       404:
  *         $ref: '#/components/responses/NotFound'
  *       409:
@@ -84,24 +83,25 @@ const DUPLICATE_MESSAGE = 'Un relevé existe déjà pour cette station à cette 
  *       500:
  *         $ref: '#/components/responses/InternalError'
  */
+// Lire l’historique d’une station
 relevesRouter.get('/stations/:stationId/releves', async (req, res) => {
     const error = validateHistoryQuery(req.query);
     if (error) {
         return res.status(400).json({ error });
     }
     const stationId = Number(req.params.stationId);
-    // Une station inexistante donne 404, une station sans relevé une liste vide.
-    if (!await stationsDb.getStationById(stationId)) {
+    const station = await stationsDb.getStationById(stationId);
+    if (!station) {
         return res.status(404).json({ error: 'Station introuvable.' });
     }
-    const releves = await db.getRelevesByStation(stationId, {
-        from: parseDateTime(req.query.from),
-        to: parseDateTime(req.query.to),
-        limit: Number(req.query.limit ?? HISTORY_LIMIT_DEFAULT)
-    });
+    const from = parseDateTime(req.query.from);
+    const to = parseDateTime(req.query.to);
+    const limit = Number(req.query.limit ?? HISTORY_LIMIT_DEFAULT);
+    const releves = await db.getRelevesByStation(stationId, from, to, limit);
     res.json({ releves });
 });
 
+// Créer un relevé
 relevesRouter.post('/stations/:stationId/releves', async (req, res) => {
     const error = validateReleve(req.body);
     if (error) {
@@ -111,7 +111,6 @@ relevesRouter.post('/stations/:stationId/releves', async (req, res) => {
         const id = await db.createReleve(Number(req.params.stationId), req.body);
         res.location('/api/releves/' + id).status(201).json({ id });
     } catch (error) {
-        // La clé étrangère signale une station inexistante, même supprimée entre-temps.
         if (error.code === 'ER_NO_REFERENCED_ROW_2') {
             return res.status(404).json({ error: 'Station introuvable.' });
         }
@@ -142,6 +141,8 @@ relevesRouter.post('/stations/:stationId/releves', async (req, res) => {
  *                   $ref: '#/components/schemas/Releve'
  *       400:
  *         $ref: '#/components/responses/BadRequest'
+ *       401:
+ *         $ref: '#/components/responses/Unauthorized'
  *       404:
  *         $ref: '#/components/responses/ReleveNotFound'
  *       500:
@@ -157,6 +158,8 @@ relevesRouter.post('/stations/:stationId/releves', async (req, res) => {
  *         $ref: '#/components/responses/ReleveUpdated'
  *       400:
  *         $ref: '#/components/responses/BadRequest'
+ *       401:
+ *         $ref: '#/components/responses/Unauthorized'
  *       404:
  *         $ref: '#/components/responses/ReleveNotFound'
  *       409:
@@ -171,11 +174,14 @@ relevesRouter.post('/stations/:stationId/releves', async (req, res) => {
  *         description: Relevé supprimé, réponse sans corps.
  *       400:
  *         $ref: '#/components/responses/BadRequest'
+ *       401:
+ *         $ref: '#/components/responses/Unauthorized'
  *       404:
  *         $ref: '#/components/responses/ReleveNotFound'
  *       500:
  *         $ref: '#/components/responses/InternalError'
  */
+// Lire un relevé
 relevesRouter.get('/releves/:id', async (req, res) => {
     const releve = await db.getReleveById(Number(req.params.id));
     if (!releve) {
@@ -184,6 +190,7 @@ relevesRouter.get('/releves/:id', async (req, res) => {
     res.json({ releve });
 });
 
+// Modifier un relevé
 relevesRouter.put('/releves/:id', async (req, res) => {
     const error = validateReleve(req.body);
     if (error) {
@@ -203,6 +210,7 @@ relevesRouter.put('/releves/:id', async (req, res) => {
     }
 });
 
+// Supprimer un relevé
 relevesRouter.delete('/releves/:id', async (req, res) => {
     const affectedRows = await db.deleteReleve(Number(req.params.id));
     if (affectedRows === 0) {
@@ -211,5 +219,4 @@ relevesRouter.delete('/releves/:id', async (req, res) => {
     res.status(204).end();
 });
 
-// Express 5 transmet les erreurs des routes async au gestionnaire de app.js.
 export default relevesRouter;

@@ -1,18 +1,16 @@
-// Projet Backend - API météo
-// Routes HTTP des stations et documentation OpenAPI.
+// Projet      : API de relevés météo
+// Fichier     : stations.js
+// Description : Routes HTTP des stations et documentation OpenAPI
+// Auteur      : David Vilela
+
 import express from 'express';
 import { db } from '../db/db-stations.js';
-import { isValidId, validateStation } from '../helper.js';
+import { checkId, validateStation } from '../helper.js';
 
 const stationsRouter = express.Router();
 
-// Valide les identifiants pour toutes les routes /:id.
-stationsRouter.param('id', (req, res, next, id) => {
-    if (!isValidId(id)) {
-        return res.status(400).json({ error: 'Identifiant invalide : un entier positif est attendu.' });
-    }
-    next();
-});
+// Vérification de l’identifiant
+stationsRouter.param('id', checkId);
 
 /**
  * @openapi
@@ -33,6 +31,8 @@ stationsRouter.param('id', (req, res, next, id) => {
  *                   type: array
  *                   items:
  *                     $ref: '#/components/schemas/Station'
+ *       401:
+ *         $ref: '#/components/responses/Unauthorized'
  *       500:
  *         $ref: '#/components/responses/InternalError'
  *   post:
@@ -58,14 +58,18 @@ stationsRouter.param('id', (req, res, next, id) => {
  *                   example: 5
  *       400:
  *         $ref: '#/components/responses/BadRequest'
+ *       401:
+ *         $ref: '#/components/responses/Unauthorized'
  *       500:
  *         $ref: '#/components/responses/InternalError'
  */
+// Lire toutes les stations
 stationsRouter.get('/', async (req, res) => {
     const stations = await db.getAllStations();
     res.json({ stations });
 });
 
+// Créer une station
 stationsRouter.post('/', async (req, res) => {
     const error = validateStation(req.body);
     if (error) {
@@ -95,6 +99,8 @@ stationsRouter.post('/', async (req, res) => {
  *                   $ref: '#/components/schemas/Station'
  *       400:
  *         $ref: '#/components/responses/BadRequest'
+ *       401:
+ *         $ref: '#/components/responses/Unauthorized'
  *       404:
  *         $ref: '#/components/responses/NotFound'
  *       500:
@@ -110,6 +116,8 @@ stationsRouter.post('/', async (req, res) => {
  *         $ref: '#/components/responses/Updated'
  *       400:
  *         $ref: '#/components/responses/BadRequest'
+ *       401:
+ *         $ref: '#/components/responses/Unauthorized'
  *       404:
  *         $ref: '#/components/responses/NotFound'
  *       500:
@@ -122,6 +130,8 @@ stationsRouter.post('/', async (req, res) => {
  *         description: Station supprimée, réponse sans corps.
  *       400:
  *         $ref: '#/components/responses/BadRequest'
+ *       401:
+ *         $ref: '#/components/responses/Unauthorized'
  *       404:
  *         $ref: '#/components/responses/NotFound'
  *       409:
@@ -129,6 +139,7 @@ stationsRouter.post('/', async (req, res) => {
  *       500:
  *         $ref: '#/components/responses/InternalError'
  */
+// Lire une station
 stationsRouter.get('/:id', async (req, res) => {
     const station = await db.getStationById(Number(req.params.id));
     if (!station) {
@@ -137,6 +148,7 @@ stationsRouter.get('/:id', async (req, res) => {
     res.json({ station });
 });
 
+// Modifier une station
 stationsRouter.put('/:id', async (req, res) => {
     const error = validateStation(req.body);
     if (error) {
@@ -149,6 +161,7 @@ stationsRouter.put('/:id', async (req, res) => {
     res.json({ message: 'Station mise à jour.' });
 });
 
+// Supprimer une station
 stationsRouter.delete('/:id', async (req, res) => {
     try {
         const affectedRows = await db.deleteStation(Number(req.params.id));
@@ -157,7 +170,6 @@ stationsRouter.delete('/:id', async (req, res) => {
         }
         res.status(204).end();
     } catch (error) {
-        // La clé étrangère protège aussi contre un ajout simultané de relevé.
         if (error.code === 'ER_ROW_IS_REFERENCED_2') {
             return res.status(409).json({ error: 'Cette station possède des relevés et ne peut pas être supprimée.' });
         }
@@ -165,5 +177,4 @@ stationsRouter.delete('/:id', async (req, res) => {
     }
 });
 
-// Express 5 transmet les erreurs des routes async au gestionnaire de app.js.
 export default stationsRouter;

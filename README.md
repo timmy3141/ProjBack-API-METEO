@@ -9,6 +9,7 @@ L’API permettra de gérer des stations météo et leurs relevés, puis de cons
 - Node.js et Express pour l’API REST.
 - MySQL et mysql2 pour les données.
 - Swagger pour la documentation des routes.
+- jsonwebtoken pour l’authentification par token (JWT).
 - Postman pour les tests.
 - Nodemon pour le développement.
 
@@ -19,6 +20,18 @@ Prérequis : Node.js avec npm, un serveur MySQL démarré et Git.
 ```bash
 npm install
 ```
+
+Copier ensuite `.env.example` vers un fichier `.env` et le compléter :
+
+- `DB_*` : connexion au serveur MySQL.
+- `ADMIN_USERNAME` et `ADMIN_PASSWORD` : identifiants de connexion à l’API.
+- `JWT_SECRET` : clé secrète qui signe les tokens, longue et aléatoire. Pour en générer une :
+
+```bash
+node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+```
+
+Le serveur refuse de démarrer si l’une des trois dernières variables manque. Le fichier `.env` ne doit jamais être publié.
 
 ## Initialisation de la base
 
@@ -42,7 +55,7 @@ Dans HeidiSQL, ouvrir une session connectée au serveur MySQL et exécuter les f
 app.js             Point d’entrée Express
 swagger.js         Configuration Swagger
 helper.js          Validation des données
-routes/            Routes des stations et des relevés
+routes/            Routes de connexion, des stations et des relevés
 db/                Connexion MySQL, requêtes et scripts SQL
 middlewares/       Vérification du token
 ```
@@ -54,6 +67,17 @@ La commande de démarrage :
 ```bash
 npm run dev
 ```
+
+L’API répond sur `http://localhost:3001` et sa documentation Swagger sur `/api-docs`.
+
+## Authentification
+
+Toutes les routes `/api` exigent un token, sauf la connexion.
+
+1. Envoyer `POST /api/login` avec `{ "username": "...", "password": "..." }`.
+2. Ajouter le token reçu à chaque requête, dans l’en-tête `Authorization: Bearer <token>`. Dans Swagger, utiliser le bouton « Authorize ».
+
+Le token est valable une heure. Sans token valide, l’API répond 401.
 
 ## Branches
 

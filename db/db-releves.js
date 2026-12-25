@@ -1,67 +1,74 @@
-// Projet Backend - API météo
-// Requêtes SQL paramétrées pour les relevés.
+// Projet      : API de relevés météo
+// Fichier     : db-releves.js
+// Description : Requêtes SQL paramétrées pour les relevés
+// Auteur      : David Vilela
+
 import { pool } from './connection.js';
 import { parseDateTime } from '../helper.js';
 
-const RELEVE_COLUMNS = 'id, station_id, measured_at, temperature, humidity, pressure, wind_speed, wind_direction';
-
-// Valeurs à enregistrer : date convertie en UTC et mesures absentes remplacées par NULL.
-function toReleveValues({ measured_at, temperature, humidity, pressure, wind_speed, wind_direction }) {
+// Valeurs à enregistrer
+function getReleveValues(releve) {
     return [
-        parseDateTime(measured_at),
-        temperature ?? null, humidity ?? null, pressure ?? null, wind_speed ?? null, wind_direction ?? null
+        parseDateTime(releve.measured_at),
+        releve.temperature ?? null,
+        releve.humidity ?? null,
+        releve.pressure ?? null,
+        releve.wind_speed ?? null,
+        releve.wind_direction ?? null
     ];
 }
 
 const db = {
-    // Historique d'une station, du plus récent au plus ancien, sur une période facultative.
-    getRelevesByStation: async (stationId, { from, to, limit }) => {
-        const conditions = ['station_id = ?'];
+    // Lire l’historique d’une station
+    getRelevesByStation: async (stationId, from, to, limit) => {
+        let sql = 'SELECT * FROM releve WHERE station_id = ?';
         const values = [stationId];
         if (from) {
-            conditions.push('measured_at >= ?');
+            sql += ' AND measured_at >= ?';
             values.push(from);
         }
         if (to) {
-            conditions.push('measured_at <= ?');
+            sql += ' AND measured_at <= ?';
             values.push(to);
         }
-        // Les requêtes préparées de MySQL attendent la limite sous forme de texte.
+        sql += ' ORDER BY measured_at DESC LIMIT ?';
         values.push(String(limit));
-        const [releves] = await pool.execute(
-            'SELECT ' + RELEVE_COLUMNS + ' FROM releve WHERE ' + conditions.join(' AND ')
-            + ' ORDER BY measured_at DESC LIMIT ?', values
-        );
+
+        const [releves] = await pool.execute(sql, values);
         return releves;
     },
 
+    // Lire un relevé
     getReleveById: async (id) => {
-        const [releves] = await pool.execute(
-            'SELECT ' + RELEVE_COLUMNS + ' FROM releve WHERE id = ?', [id]
-        );
+        const [releves] = await pool.execute('SELECT * FROM releve WHERE id = ?', [id]);
         return releves[0];
     },
 
+    // Créer un relevé
     createReleve: async (stationId, releve) => {
+        const values = getReleveValues(releve);
+        values.push(stationId);
         const [result] = await pool.execute(
-            'INSERT INTO releve (station_id, measured_at, temperature, humidity, pressure, wind_speed, wind_direction)'
+            'INSERT INTO releve (measured_at, temperature, humidity, pressure, wind_speed, wind_direction, station_id)'
             + ' VALUES (?, ?, ?, ?, ?, ?, ?)',
-            [stationId, ...toReleveValues(releve)]
+            values
         );
         return result.insertId;
     },
 
-    // La station d'un relevé ne change pas : un relevé mal attribué se supprime puis se recrée.
+    // Modifier un relevé
     updateReleve: async (id, releve) => {
+        const values = getReleveValues(releve);
+        values.push(id);
         const [result] = await pool.execute(
             'UPDATE releve SET measured_at = ?, temperature = ?, humidity = ?, pressure = ?,'
             + ' wind_speed = ?, wind_direction = ? WHERE id = ?',
-            [...toReleveValues(releve), id]
+            values
         );
-        // mysql2 compte les lignes trouvées, même si les valeurs restent identiques.
         return result.affectedRows;
     },
 
+    // Supprimer un relevé
     deleteReleve: async (id) => {
         const [result] = await pool.execute('DELETE FROM releve WHERE id = ?', [id]);
         return result.affectedRows;
