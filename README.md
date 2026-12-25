@@ -68,7 +68,7 @@ La commande de démarrage :
 npm run dev
 ```
 
-L’API répond sur `http://localhost:3001` et sa documentation Swagger sur `/api-docs`.
+L’API répond sur `http://localhost:3001`.
 
 ## Authentification
 
@@ -78,6 +78,13 @@ Toutes les routes `/api` exigent un token, sauf la connexion.
 2. Ajouter le token reçu à chaque requête, dans l’en-tête `Authorization: Bearer <token>`. Dans Swagger, utiliser le bouton « Authorize ».
 
 Le token est valable une heure. Sans token valide, l’API répond 401.
+
+## Documentation
+
+- Swagger : `http://localhost:3001/api-docs`, une fois l’API démarrée. Toutes les routes y sont décrites et peuvent être testées.
+- MCD : [Modèle de données/MCD](<Modèle de données/MCD/MCD - METEO.png>)
+- MLD : [Modèle de données/MLD](<Modèle de données/MLD/MLD - METEO.png>)
+- Journal de travail : [Journal de travail.md](<Journal de travail.md>)
 
 ## Branches
 
